@@ -30,31 +30,26 @@ doesn't change your system default):
 sudo pacman -S --needed git nodejs npm jdk17-openjdk
 ```
 
-Android SDK from the AUR (use `yay` instead of `paru` if that's your helper):
+Android SDK: install only the command-line tools from the AUR (use `yay` instead of `paru` if
+that's your helper):
 
 ```bash
-paru -S android-sdk-cmdline-tools-latest android-sdk-platform-tools android-sdk-build-tools
+paru -S android-sdk-cmdline-tools-latest
 ```
 
-The SDK is installed to `/opt/android-sdk`, owned by root. Gradle needs to write there to download
-the exact versions this project needs (Android platform 36, build-tools 35.0.0), so give your user
-write access with a group. (This is not from the Arch wiki; the wiki's alternative is the
-fuse-overlayfs method in its "Using /opt/android-sdk as read-only with CoW" section, which leaves
-`/opt` untouched but has to be re-mounted after each reboot.)
+Then use its `sdkmanager` to put the SDK parts this project needs into a folder you own,
+`~/Android/Sdk` (the same place Android Studio would use). Nothing under `/opt` is changed, and
+no root is needed:
 
 ```bash
-sudo groupadd android-sdk
-sudo gpasswd -a $USER android-sdk
-sudo setfacl -R -m g:android-sdk:rwx /opt/android-sdk
-sudo setfacl -d -m g:android-sdk:rwX /opt/android-sdk
+SDKMANAGER=/opt/android-sdk/cmdline-tools/latest/bin/sdkmanager
+$SDKMANAGER --sdk_root=$HOME/Android/Sdk --licenses
+$SDKMANAGER --sdk_root=$HOME/Android/Sdk "platforms;android-36" "build-tools;35.0.0"
 ```
 
-Log out and back in (for the group change), then accept the SDK licenses (with the group access
-above this works as your normal user; without it, it must run as root or it silently fails):
-
-```bash
-/opt/android-sdk/cmdline-tools/latest/bin/sdkmanager --licenses
-```
+(If a future version of the project needs different versions, the build downloads them into
+`~/Android/Sdk` by itself.) To remove everything later, delete `~/Android/Sdk` and uninstall the
+AUR package.
 
 **Node version:** this was tested with Node 22. Newer versions will probably work; if
 `npm run generate` fails, switch to the `nodejs-lts-jod` package (Node 22) and try again.
@@ -66,7 +61,7 @@ git clone https://github.com/Flyer924/audiobookshelf-app-mtls.git
 cd audiobookshelf-app-mtls
 git checkout claude/mtls-support   # skip once this is merged into master
 
-export ANDROID_HOME=/opt/android-sdk
+export ANDROID_HOME=$HOME/Android/Sdk
 export JAVA_HOME=/usr/lib/jvm/java-17-openjdk
 
 npm ci                  # JS dependencies
