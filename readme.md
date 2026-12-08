@@ -1,3 +1,17 @@
+> [!IMPORTANT]
+> **This is an unofficial personal fork: `audiobookshelf-app-mtls`.**
+>
+> It adds **mTLS (client certificate) support to the Android app**, so it can connect to an
+> Audiobookshelf server behind a reverse proxy that requires a client certificate. The certificate
+> is taken from Android's own certificate store. iOS is not changed.
+>
+> - The changes were written entirely by Claude (Anthropic's AI assistant), using Claude Code.
+> - It is mainly for personal use. It is not affiliated with or supported by the Audiobookshelf project,
+>   and there are no guarantees or support. Please don't report issues with this fork to upstream.
+> - Build and install instructions, plus the list of changes: [MTLS-BUILD.md](MTLS-BUILD.md)
+>
+> Everything below is the original upstream readme.
+
 # Audiobookshelf Mobile App
 
 Audiobookshelf is a self-hosted audiobook and podcast server.

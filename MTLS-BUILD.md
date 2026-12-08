@@ -1,46 +1,68 @@
-# mTLS fork: build & install (Android only)
+# mTLS fork: changes, build & install (Android only)
 
-This branch adds client-certificate (mTLS) support to the Android app, using a certificate
-installed in Android's own certificate store. All the logic is in
-`android/app/src/main/java/com/audiobookshelf/app/managers/ClientCertManager.kt`; the other
-changed files only add a line or two to hook it in.
+Unofficial personal fork of [audiobookshelf-app](https://github.com/advplyr/audiobookshelf-app).
+It adds client-certificate (mTLS) support to the Android app, using a certificate installed in
+Android's own certificate store. Written entirely by Claude (Anthropic's AI assistant) using Claude Code.
 
-The debug build installs **alongside** the official app (package `com.audiobookshelf.app.debug`,
-shown as **"Audiobookshelf mTLS"** on the home screen).
+## What this fork changes
+
+| File | Change |
+|---|---|
+| `android/app/src/main/java/com/audiobookshelf/app/managers/ClientCertManager.kt` | **New.** All the mTLS logic: remembers which certificate you picked, loads it from Android's KeyChain, and provides it to TLS connections. |
+| `android/app/src/main/java/com/audiobookshelf/app/MainActivity.kt` | Shows Android's "Choose certificate" dialog when the server asks the WebView (the app's UI) for a certificate. |
+| `android/app/src/main/java/com/audiobookshelf/app/server/ApiHandler.kt` | Native API calls (progress sync etc.) send the certificate. |
+| `android/app/src/main/java/com/audiobookshelf/app/managers/InternalDownloadManager.kt` | Downloads send the certificate. |
+| `android/app/src/main/java/com/audiobookshelf/app/player/PlayerNotificationService.kt` | Sets up mTLS when the player starts without the main app (e.g. Android Auto). Audio streaming and cover art then send the certificate. |
+| `android/app/src/debug/res/values/strings.xml` | Debug build is named **"Audiobookshelf mTLS"**. |
+| `readme.md`, `MTLS-BUILD.md` | Fork notice and this file. |
+
+The debug build installs **alongside** the official app (package `com.audiobookshelf.app.debug`).
+
+**Known limit:** Chromecast can't work through mTLS. The Cast device fetches the audio itself and
+has no client certificate.
 
 ## 1. One-time setup (CachyOS / Arch)
 
-```bash
-sudo pacman -S --needed git unzip nodejs-lts-jod npm jdk17-openjdk android-tools
-```
-
-- `nodejs-lts-jod` is Node 22, which this project was tested with. If you already have a newer
-  `nodejs`, try it first; switch only if `npm run generate` fails.
-- The Android project requires JDK 17.
-- `android-tools` gives you `adb`, for installing on the phone over USB (optional).
-
-Install the Android SDK (no Android Studio needed):
+Official repos (JDK 17 is required by the Android project; it installs alongside other JDKs and
+doesn't change your system default):
 
 ```bash
-mkdir -p ~/Android/Sdk/cmdline-tools && cd ~/Android/Sdk/cmdline-tools
-curl -LO https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip
-unzip commandlinetools-linux-*_latest.zip && mv cmdline-tools latest && rm commandlinetools-linux-*_latest.zip
-export ANDROID_HOME=~/Android/Sdk
-yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses
-$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-36" "build-tools;35.0.0" "platform-tools"
+sudo pacman -S --needed git nodejs npm jdk17-openjdk
 ```
 
-(If that zip link ever 404s, get the current "Command line tools only" Linux link from
-https://developer.android.com/studio#command-line-tools-only.)
+Android SDK from the AUR (use `yay` instead of `paru` if that's your helper):
+
+```bash
+paru -S android-sdk-cmdline-tools-latest android-sdk-platform-tools android-sdk-build-tools
+```
+
+The SDK is installed to `/opt/android-sdk`, owned by root. Gradle needs to write there to download
+the exact Android platform version it needs, so give your user access (from the Arch wiki):
+
+```bash
+sudo groupadd android-sdk
+sudo gpasswd -a $USER android-sdk
+sudo setfacl -R -m g:android-sdk:rwx /opt/android-sdk
+sudo setfacl -d -m g:android-sdk:rwX /opt/android-sdk
+```
+
+Log out and back in (for the group change), then accept the SDK licenses:
+
+```bash
+/opt/android-sdk/cmdline-tools/latest/bin/sdkmanager --licenses
+```
+
+**Node version:** this was tested with Node 22. Newer versions will probably work; if
+`npm run generate` fails, switch to the `nodejs-lts-jod` package (Node 22) and try again.
 
 ## 2. Build
 
 ```bash
-git clone https://github.com/flyer924/audiobookshelf-app.git
-cd audiobookshelf-app
-git checkout claude/mtls-support
+git clone https://github.com/Flyer924/audiobookshelf-app-mtls.git
+cd audiobookshelf-app-mtls
+git checkout claude/mtls-support   # skip once this is merged into master
 
-export ANDROID_HOME=~/Android/Sdk
+export ANDROID_HOME=/opt/android-sdk
 export JAVA_HOME=/usr/lib/jvm/java-17-openjdk
 
 npm ci                  # JS dependencies
@@ -51,35 +73,33 @@ cd android
 ```
 
 The APK is at `android/app/build/outputs/apk/debug/app-debug.apk`.
-The first build downloads a lot (Gradle, libraries) and takes a few minutes; later builds are faster.
+The first build downloads a lot (Gradle, libraries, Android platform) and takes a few minutes;
+later builds are faster.
 
 ## 3. Install on the phone
 
-Either copy `app-debug.apk` to the phone and open it (allow "install unknown apps" when asked), or
-with USB debugging enabled:
+Copy `app-debug.apk` to the phone and open it from a file manager. Allow "install unknown apps"
+for that file manager when asked.
 
-```bash
-adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-```
+Each machine signs debug builds with its own key, so if you switch to an APK built on a
+different computer, uninstall the old one first.
 
 ## 4. First run
 
 1. Make sure your client certificate is installed in Android:
    Settings → Security → Encryption & credentials → Install a certificate → **VPN & app user certificate**.
-2. Open **Audiobookshelf mTLS**, enter `https://audiobookshelf.mydomain.com`.
-3. Android shows a **"Choose certificate"** dialog. Pick your certificate. The app remembers it,
+2. Open **Audiobookshelf mTLS** and enter your server address (`https://...`).
+3. Android shows a **"Choose certificate"** dialog. Pick your certificate. The app remembers it
    and uses it for everything: the UI, playback, downloads, notification/widget covers, Android Auto.
 4. Log in as usual.
 
 To pick a different certificate later: Settings → Apps → Audiobookshelf mTLS → Storage → Clear storage.
 (If the saved certificate is deleted from Android, the app asks again automatically.)
 
-**Known limit:** Chromecast can't work through mTLS. The Cast device fetches the audio itself and
-has no client certificate.
-
 ## Troubleshooting
 
-See what the mTLS code is doing (phone connected with USB debugging):
+Log messages from the mTLS code are tagged `ClientCertManager`. To read them you need `adb`
+(`sudo pacman -S android-tools`) and USB debugging enabled on the phone:
 
 ```bash
 adb logcat -s ClientCertManager
@@ -93,5 +113,6 @@ git fetch upstream
 git merge upstream/master
 ```
 
-Then rebuild from step 2 (`npm ci` onward). The changes to upstream files are small, so conflicts
-should be rare; if one happens it will be in one of the few lines marked with an `mTLS` comment.
+Then rebuild from step 2 (`npm ci` onward). The changes to upstream code files are small, so
+conflicts should be rare. If one happens, it will be in one of the few lines marked with an
+`mTLS` comment, or at the top of `readme.md`.
