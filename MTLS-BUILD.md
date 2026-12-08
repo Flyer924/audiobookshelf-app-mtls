@@ -37,7 +37,10 @@ paru -S android-sdk-cmdline-tools-latest android-sdk-platform-tools android-sdk-
 ```
 
 The SDK is installed to `/opt/android-sdk`, owned by root. Gradle needs to write there to download
-the exact Android platform version it needs, so give your user access (from the Arch wiki):
+the exact versions this project needs (Android platform 36, build-tools 35.0.0), so give your user
+write access with a group. (This is not from the Arch wiki; the wiki's alternative is the
+fuse-overlayfs method in its "Using /opt/android-sdk as read-only with CoW" section, which leaves
+`/opt` untouched but has to be re-mounted after each reboot.)
 
 ```bash
 sudo groupadd android-sdk
@@ -46,7 +49,8 @@ sudo setfacl -R -m g:android-sdk:rwx /opt/android-sdk
 sudo setfacl -d -m g:android-sdk:rwX /opt/android-sdk
 ```
 
-Log out and back in (for the group change), then accept the SDK licenses:
+Log out and back in (for the group change), then accept the SDK licenses (with the group access
+above this works as your normal user; without it, it must run as root or it silently fails):
 
 ```bash
 /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager --licenses
