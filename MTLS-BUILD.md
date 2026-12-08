@@ -38,17 +38,24 @@ paru -S android-sdk-cmdline-tools-latest
 ```
 
 Then use its `sdkmanager` to put the SDK parts this project needs into a folder you own,
-`~/Android/Sdk` (the same place Android Studio would use). Nothing under `/opt` is changed, and
+`~/.android-sdk` (a hidden folder; not `~/.android`, which Android tools use for their own settings and your debug signing key). Nothing under `/opt` is changed, and
 no root is needed:
 
 ```bash
 SDKMANAGER=/opt/android-sdk/cmdline-tools/latest/bin/sdkmanager
-$SDKMANAGER --sdk_root=$HOME/Android/Sdk --licenses
-$SDKMANAGER --sdk_root=$HOME/Android/Sdk "platforms;android-36" "build-tools;35.0.0"
+$SDKMANAGER --sdk_root=$HOME/.android-sdk --licenses
+$SDKMANAGER --sdk_root=$HOME/.android-sdk "platforms;android-36" "build-tools;35.0.0"
+```
+
+Tell the build where the SDK is. Adding this to `~/.zshrc` makes it permanent, so every new
+terminal has it (otherwise run it in each terminal before building):
+
+```bash
+echo 'export ANDROID_HOME=$HOME/.android-sdk' >> ~/.zshrc
 ```
 
 (If a future version of the project needs different versions, the build downloads them into
-`~/Android/Sdk` by itself.) To remove everything later, delete `~/Android/Sdk` and uninstall the
+`~/.android-sdk` by itself.) To remove everything later, delete `~/.android-sdk` and uninstall the
 AUR package.
 
 **Node version:** this was tested with Node 22. Newer versions will probably work; if
@@ -61,7 +68,7 @@ git clone https://github.com/Flyer924/audiobookshelf-app-mtls.git
 cd audiobookshelf-app-mtls
 git checkout claude/mtls-support   # skip once this is merged into master
 
-export ANDROID_HOME=$HOME/Android/Sdk
+export ANDROID_HOME=$HOME/.android-sdk   # not needed if you added it to ~/.zshrc
 export JAVA_HOME=/usr/lib/jvm/java-17-openjdk
 
 npm ci                  # JS dependencies
