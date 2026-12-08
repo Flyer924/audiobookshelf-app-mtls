@@ -9,6 +9,7 @@ import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.TimeUnit
 import okhttp3.Call
 import okhttp3.Callback
+import com.audiobookshelf.app.managers.ClientCertManager.withClientCert
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -195,6 +196,7 @@ class InternalDownloadManager(
     val CONTENT_RANGE = Regex("bytes (\\d+)-(\\d+)/(\\d+|\\*)")
     val client =
             OkHttpClient.Builder()
+                    .withClientCert() // send the mTLS client certificate (see ClientCertManager)
                     .connectTimeout(30, TimeUnit.SECONDS)
                     .readTimeout(60, TimeUnit.SECONDS)
                     .writeTimeout(60, TimeUnit.SECONDS)

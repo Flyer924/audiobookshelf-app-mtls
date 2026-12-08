@@ -1,5 +1,6 @@
 package com.audiobookshelf.app.player
 
+import com.audiobookshelf.app.managers.ClientCertManager
 import android.annotation.SuppressLint
 import android.app.*
 import android.content.Context
@@ -223,6 +224,9 @@ class PlayerNotificationService : MediaBrowserServiceCompat() {
     Log.d(tag, "onCreate")
     super.onCreate()
     ctx = this
+
+    // mTLS: needed here too, since Android Auto can start this service without MainActivity
+    ClientCertManager.init(ctx)
 
     // Initialize Paper
     DbManager.initialize(ctx)
