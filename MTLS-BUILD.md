@@ -14,7 +14,7 @@ Android's own certificate store. Written entirely by Claude (Anthropic's AI assi
 | `android/app/src/main/java/com/audiobookshelf/app/managers/InternalDownloadManager.kt` | Downloads send the certificate. |
 | `android/app/src/main/java/com/audiobookshelf/app/player/PlayerNotificationService.kt` | Sets up mTLS when the player starts without the main app (e.g. Android Auto). Audio streaming and cover art then send the certificate. |
 | `android/app/src/debug/res/values/strings.xml` | Debug build is named **"Audiobookshelf mTLS"**. |
-| `readme.md`, `MTLS-BUILD.md` | Fork notice and this file. |
+| `readme.md`, `MTLS-BUILD.md`, `build-mtls.sh` | Fork notice, this file, and the build script. |
 
 The debug build installs **alongside** the official app (package `com.audiobookshelf.app.debug`).
 
@@ -23,11 +23,12 @@ has no client certificate.
 
 ## 1. One-time setup (CachyOS / Arch)
 
-Official repos (JDK 17 is required by the Android project; it installs alongside other JDKs and
-doesn't change your system default):
+Official repos. The Android build needs **both JDK 21** (Gradle and Capacitor run on it) **and
+JDK 17** (the app module compiles with it). They install alongside any other Java you have and
+don't change your system default:
 
 ```bash
-sudo pacman -S --needed git nodejs npm jdk17-openjdk
+sudo pacman -S --needed git nodejs npm jdk17-openjdk jdk21-openjdk
 ```
 
 Android SDK: install only the command-line tools from the AUR (use `yay` instead of `paru` if
@@ -47,13 +48,6 @@ $SDKMANAGER --sdk_root=$HOME/.android-sdk --licenses
 $SDKMANAGER --sdk_root=$HOME/.android-sdk "platforms;android-36" "build-tools;35.0.0"
 ```
 
-Tell the build where the SDK is. Adding this to `~/.zshrc` makes it permanent, so every new
-terminal has it (otherwise run it in each terminal before building):
-
-```bash
-echo 'export ANDROID_HOME=$HOME/.android-sdk' >> ~/.zshrc
-```
-
 (If a future version of the project needs different versions, the build downloads them into
 `~/.android-sdk` by itself.) To remove everything later, delete `~/.android-sdk` and uninstall the
 AUR package.
@@ -63,24 +57,26 @@ AUR package.
 
 ## 2. Build
 
+Once:
+
 ```bash
 git clone https://github.com/Flyer924/audiobookshelf-app-mtls.git
 cd audiobookshelf-app-mtls
 git checkout claude/mtls-support   # skip once this is merged into master
-
-export ANDROID_HOME=$HOME/.android-sdk   # not needed if you added it to ~/.zshrc
-export JAVA_HOME=/usr/lib/jvm/java-17-openjdk
-
-npm ci                  # JS dependencies
-npm run generate        # build the web UI into dist/
-npx cap sync android    # copy it into the Android project
-cd android
-./gradlew assembleDebug # build the APK
 ```
 
+Then, every time you want a build:
+
+```bash
+./build-mtls.sh
+```
+
+The script sets `ANDROID_HOME` and `JAVA_HOME` just for the build (your shell and `~/.zshrc` are
+not touched), runs the web build, copies it into the Android project, and builds the APK. Edit the
+two paths at the top of the script if your SDK or JDK is somewhere else.
+
 The APK is at `android/app/build/outputs/apk/debug/app-debug.apk`.
-The first build downloads a lot (Gradle, libraries, Android platform) and takes a few minutes;
-later builds are faster.
+The first build downloads a lot (Gradle, libraries) and takes a few minutes; later builds are faster.
 
 ## 3. Install on the phone
 
@@ -119,6 +115,6 @@ git fetch upstream
 git merge upstream/master
 ```
 
-Then rebuild from step 2 (`npm ci` onward). The changes to upstream code files are small, so
+Then run `./build-mtls.sh` again. The changes to upstream code files are small, so
 conflicts should be rare. If one happens, it will be in one of the few lines marked with an
 `mTLS` comment, or at the top of `readme.md`.
