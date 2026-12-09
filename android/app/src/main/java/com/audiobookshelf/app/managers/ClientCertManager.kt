@@ -164,8 +164,11 @@ object ClientCertManager {
   /**
    * Returns the key and certificate chain for the saved alias, or null if none is saved or it can't
    * be loaded. Blocking: never call on the UI thread (TLS handshakes already run on background threads).
+   *
+   * Deliberately NOT synchronized: KeyChain needs the main thread to answer, so holding a lock here
+   * that the main thread might also want (e.g. in [init]) deadlocks the app at startup. Two threads
+   * loading at the same moment is harmless; both get the same key and one simply wins the cache.
    */
-  @Synchronized
   private fun loadKeyMaterial(): KeyMaterial? {
     val ctx = appContext ?: return null
     val alias = getSavedAlias() ?: return null
