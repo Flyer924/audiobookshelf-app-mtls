@@ -62,7 +62,6 @@ Once:
 ```bash
 git clone https://github.com/Flyer924/audiobookshelf-app-mtls.git
 cd audiobookshelf-app-mtls
-git checkout claude/mtls-support   # skip once this is merged into master
 ```
 
 Then, every time you want a build:
