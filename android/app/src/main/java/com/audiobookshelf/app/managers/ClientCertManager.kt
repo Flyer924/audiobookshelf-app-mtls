@@ -28,16 +28,18 @@ import kotlin.concurrent.thread
  * certificate the user picked, and asks Android for the key when a TLS handshake needs it.
  *
  * How the different parts of the app are covered:
- *  - WebView (the whole UI, API calls from JS, socket.io, cover images):
+ *  - WebView (the UI itself, socket.io live updates, cover images in the UI):
  *      [handleWebViewRequest] is called from MainActivity's WebViewClient. The first time the
  *      server asks for a certificate, Android's "Choose certificate" dialog is shown and the
  *      choice is remembered.
  *  - OkHttp (native API calls in ApiHandler, downloads in InternalDownloadManager):
  *      those clients are built with [withClientCert].
- *  - HttpURLConnection (ExoPlayer audio streaming, Glide cover art for notification/widget/Android Auto):
+ *  - HttpURLConnection (Capacitor's native HTTP, which the JS uses for the server connect screen and
+ *    most API calls; ExoPlayer audio streaming; Glide cover art for notification/widget/Android Auto):
  *      [init] installs our SSLSocketFactory as the HttpsURLConnection default.
  *
- * If no certificate has been chosen yet, nothing changes: no certificate is sent, exactly as before.
+ * When the app starts and no certificate has been chosen yet, Android's "Choose certificate" dialog
+ * is shown ([ensureCertChosen]). Until one is chosen, no certificate is sent, exactly as before.
  * To pick a different certificate, clear the app's storage (or reinstall).
  */
 object ClientCertManager {
@@ -80,33 +82,54 @@ object ClientCertManager {
     sslSocketFactory(sslContext.socketFactory, trustManager)
 
   /**
+   * Called from MainActivity at startup. Most of the app's requests (including the server connect
+   * screen) are made natively, not by the WebView, so we can't wait for the WebView to ask:
+   * if no usable certificate is saved yet, show Android's certificate picker right away.
+   * If the user cancels, they are asked again the next time the app starts.
+   */
+  fun ensureCertChosen(activity: Activity) {
+    thread(name = "mtls-startup") {
+      if (loadKeyMaterial() == null) {
+        // Nothing saved, or the saved certificate was removed from Android: (re)ask.
+        if (getSavedAlias() != null) forgetAlias()
+        activity.runOnUiThread { promptForCert(activity, null, -1) {} }
+      }
+    }
+  }
+
+  /**
    * Called by the WebView when the server asks for a client certificate.
    * Uses the saved certificate, or shows Android's certificate picker if none is saved yet.
    */
   fun handleWebViewRequest(activity: Activity, request: ClientCertRequest) {
+    val answerWithChoice = { alias: String? ->
+      if (alias == null) request.cancel() else proceedWithSavedCert(request) { request.cancel() }
+    }
     if (getSavedAlias() != null) {
       proceedWithSavedCert(request) {
         // Saved cert no longer works (e.g. it was removed from Settings): ask the user again.
-        activity.runOnUiThread { promptForCert(activity, request) }
+        activity.runOnUiThread { promptForCert(activity, request.host, request.port, answerWithChoice) }
       }
     } else {
-      promptForCert(activity, request)
+      promptForCert(activity, request.host, request.port, answerWithChoice)
     }
   }
 
-  /** Shows the system "Choose certificate" dialog. Must be called on the UI thread. */
-  private fun promptForCert(activity: Activity, request: ClientCertRequest) {
+  /**
+   * Shows the system "Choose certificate" dialog and saves the choice. Must be called on the UI thread.
+   * [onResult] gets the chosen alias, or null if the user cancelled (called on a background thread).
+   */
+  private fun promptForCert(activity: Activity, host: String?, port: Int, onResult: (String?) -> Unit) {
     // keyTypes/issuers are passed as null (show all certificates). WebView reports key types like
     // "ECDSA" while KeyChain expects "EC", so filtering on them can hide a valid certificate.
     KeyChain.choosePrivateKeyAlias(activity, { alias ->
       if (alias == null) {
         Log.w(TAG, "User did not choose a client certificate")
-        request.cancel()
       } else {
         saveAlias(alias)
-        proceedWithSavedCert(request) { request.cancel() }
       }
-    }, null, null, request.host, request.port, null)
+      onResult(alias)
+    }, null, null, host, port, null)
   }
 
   /** Loads the key on a background thread (KeyChain calls are not allowed on the UI thread) and answers the WebView. */

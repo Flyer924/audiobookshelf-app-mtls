@@ -90,9 +90,10 @@ different computer, uninstall the old one first.
 
 1. Make sure your client certificate is installed in Android:
    Settings → Security → Encryption & credentials → Install a certificate → **VPN & app user certificate**.
-2. Open **Audiobookshelf mTLS** and enter your server address (`https://...`).
-3. Android shows a **"Choose certificate"** dialog. Pick your certificate. The app remembers it
-   and uses it for everything: the UI, playback, downloads, notification/widget covers, Android Auto.
+2. Open **Audiobookshelf mTLS**. Android shows a **"Choose certificate"** dialog right away.
+   Pick your certificate. The app remembers it and uses it for everything: the UI, playback,
+   downloads, notification/widget covers, Android Auto. (If you cancel, it asks again next launch.)
+3. Enter your server address (`https://...`).
 4. Log in as usual.
 
 To pick a different certificate later: Settings → Apps → Audiobookshelf mTLS → Storage → Clear storage.

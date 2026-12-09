@@ -64,6 +64,7 @@ class MainActivity : BridgeActivity() {
         ClientCertManager.handleWebViewRequest(this@MainActivity, request)
       }
     })
+    ClientCertManager.ensureCertChosen(this) // ask for the certificate now if none is chosen yet
 
     // Update the margins to handle edge-to-edge enforced in SDK 35
     // See: https://developer.android.com/develop/ui/views/layout/edge-to-edge
