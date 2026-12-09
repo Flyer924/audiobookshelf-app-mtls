@@ -12,11 +12,13 @@ import android.os.IBinder
 import android.util.Log
 import android.view.ViewGroup
 import android.view.WindowInsets
+import android.webkit.ClientCertRequest
 import android.webkit.WebView
 import androidx.core.app.ActivityCompat
 import androidx.core.view.updateLayoutParams
 import com.anggrayudi.storage.SimpleStorage
 import com.anggrayudi.storage.SimpleStorageHelper
+import com.audiobookshelf.app.managers.ClientCertManager
 import com.audiobookshelf.app.managers.DbManager
 import com.audiobookshelf.app.player.PlayerNotificationService
 import com.audiobookshelf.app.plugins.AbsAudioPlayer
@@ -25,6 +27,7 @@ import com.audiobookshelf.app.plugins.AbsDownloader
 import com.audiobookshelf.app.plugins.AbsFileSystem
 import com.audiobookshelf.app.plugins.AbsLogger
 import com.getcapacitor.BridgeActivity
+import com.getcapacitor.BridgeWebViewClient
 
 
 class MainActivity : BridgeActivity() {
@@ -52,6 +55,16 @@ class MainActivity : BridgeActivity() {
 
     super.onCreate(savedInstanceState)
     Log.d(tag, "onCreate")
+
+    // mTLS: set up client certificate support, and let the WebView answer the server's
+    // certificate request (Capacitor's own WebViewClient behaviour is otherwise unchanged).
+    ClientCertManager.init(this)
+    bridge.setWebViewClient(object : BridgeWebViewClient(bridge) {
+      override fun onReceivedClientCertRequest(view: WebView?, request: ClientCertRequest) {
+        ClientCertManager.handleWebViewRequest(this@MainActivity, request)
+      }
+    })
+    ClientCertManager.ensureCertChosen(this) // ask for the certificate now if none is chosen yet
 
     // Update the margins to handle edge-to-edge enforced in SDK 35
     // See: https://developer.android.com/develop/ui/views/layout/edge-to-edge
