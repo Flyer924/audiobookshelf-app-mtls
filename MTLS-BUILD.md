@@ -21,7 +21,7 @@ The debug build installs **alongside** the official app (package `com.audiobooks
 **Known limit:** Chromecast can't work through mTLS. The Cast device fetches the audio itself and
 has no client certificate.
 
-## 1. One-time setup (CachyOS / Arch)
+## 1. One-time setup (Arch Linux and derivatives)
 
 Official repos. The Android build needs **both JDK 21** (Gradle and Capacitor run on it) **and
 JDK 17** (the app module compiles with it). They install alongside any other Java you have and
@@ -71,7 +71,7 @@ Then, every time you want a build:
 ./build-mtls.sh
 ```
 
-The script sets `ANDROID_HOME` and `JAVA_HOME` just for the build (your shell and `~/.zshrc` are
+The script sets `ANDROID_HOME` and `JAVA_HOME` just for the build (your shell configuration is
 not touched), runs the web build, copies it into the Android project, and builds the APK. Edit the
 two paths at the top of the script if your SDK or JDK is somewhere else.
 
